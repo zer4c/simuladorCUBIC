@@ -41,10 +41,12 @@ class Sender {
     }
 
     let ackDuplicados = 0;
+    let nuevosAcks = 0;
 
     for (const paquete of paquetesACK) {
       if (paquete.ack > this.ultimoAck) {
         ackDuplicados = 0;
+        nuevosAcks++;
         this.ultimoAck = paquete.ack;
         this.tamanioActual = paquete.ack;
       } else if (paquete.ack === this.ultimoAck) {
@@ -60,18 +62,20 @@ class Sender {
       this.t++;
     }
 
-    this.actualizarCWND();
+    for (let i = 0; i < nuevosAcks; i++) {
+      this.actualizarCWND();
+    }
   }
 
   actualizarCWND() {
     if (this.cwnd < this.sstresh) {
-      this.cwnd += this.flightSize;
+      this.cwnd = Math.min(this.cwnd + 1, this.sstresh);
     } else {
       if (!this.primerThreshold) {
         this.iniciarCA();
       }
 
-      const siguiente = this.calcularWsiguiente(this.t + 1);
+      const siguiente = this.C * Math.pow(this.t + 1 - this.K, 3) + this.wmax;
       let target;
       if (siguiente < this.cwnd) {
         target = this.cwnd;
@@ -91,28 +95,24 @@ class Sender {
       this.wmax = this.cwnd;
       this.K = 0;
     } else {
-      this.K = Math.pow((this.wmax - this.cwndEpoch) / C, 1 / 3);
+      this.K = Math.pow((this.wmax - this.cwndEpoch) / this.C, 1 / 3);
     }
     this.t = 0;
   }
 
-  calcularWsiguiente(t) {
-    return C * Math.pow(t - this.K, 3) + this.wmax;
-  }
-
   manejarPerdida() {
     this.wmax = this.cwnd;
-    this.sstresh = Math.max(this.flightSize * bCubic, 2);
+    this.sstresh = Math.max(this.flightSize * this.bCubic, 2);
     this.cwnd = this.sstresh;
     this.cwndEpoch = this.cwnd;
-    this.K = Math.pow((this.wmax - this.cwndEpoch) / C, 1 / 3);
+    this.K = Math.pow((this.wmax - this.cwndEpoch) / this.C, 1 / 3);
     this.t = 0;
     this.primerThreshold = true;
   }
 
   manejarTimeout() {
     this.wmax = this.cwnd;
-    this.sstresh = Math.max(this.flightSize * bCubic, 2);
+    this.sstresh = Math.max(this.flightSize * this.bCubic, 2);
     this.cwnd = this.iw;
     this.K = 0;
     this.t = 0;

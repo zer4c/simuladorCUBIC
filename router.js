@@ -13,4 +13,8 @@ class Router {
   recibirEnviarDePaqueteReceiver(listaPaquetes) {
     this.sender.recibirACK(listaPaquetes);
   }
+  
+  setTamanioBuffer(tamanioBuffer){
+    this.tamanioBuffer = tamanioBuffer;
+  }
 }
