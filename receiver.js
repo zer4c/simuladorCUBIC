@@ -6,10 +6,10 @@ class Receiver {
   recibirPaquetesRouter(paquetes) {
     const paquetesACK = [];
     for (const paquete of paquetes) {
-      if (paquete.secuencia === this.siguienteEsperado) {
+      if (paquete.tamanio === this.siguienteEsperado) {
         this.siguienteEsperado++;
       }
-      const respuesta = new Paquete(paquete.secuencia);
+      const respuesta = new Paquete(paquete.tamanio);
       respuesta.setACK(this.siguienteEsperado);
       paquetesACK.push(respuesta);
     }
