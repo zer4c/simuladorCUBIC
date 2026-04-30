@@ -5,14 +5,12 @@ class Router {
     this.receiver = receiver;
   }
 
-  recibirPaqueteSender(listaPaquetes) {
-    listaPaquetes.slice(0, this.tamanioBuffer);
-    this.tamanioBuffer.push(listaPaquetes);
+  recibirEnviarPaqueteSender(listaPaquetes) {
+    const filtroPaquete = listaPaquetes.slice(0, this.tamanioBuffer);
+    return this.receiver.recibirPaquetesRouter(filtroPaquete);
   }
-  enviarPaqueteReceiver() {
-    this.receiver.recibirPaquetesRouter(listaPaquetes);
-  }
+
   recibirEnviarDePaqueteReceiver(listaPaquetes) {
-    this.sender(listaPaquetes);
+    this.sender.recibirACK(listaPaquetes);
   }
 }
