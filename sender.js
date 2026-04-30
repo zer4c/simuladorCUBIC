@@ -1,36 +1,121 @@
 class Sender {
   constructor(smss, sstresh) {
-    this.iw = 0;
-    this.cwnd = 0;
-    this.cwndEpoch = 0;
-    this.wmax = 0;
+    this.smss = smss;
     this.sstresh = sstresh;
-    this.primerThreshold = false;
+    this.wmax = 0;
+    this.K = 0;
+    this.t = 0;
     this.flightSize = 0;
+    this.tamanioActual = 1;
+    this.ultimoAck = 0;
+    this.primerThreshold = false;
+    this.C = 0.4;
+    this.bCubic = 0.7;
+
     if (smss > 2190) {
-      iw = 2;
+      this.iw = 2;
     } else if (smss > 1095 && smss <= 2190) {
-      iw = 3;
+      this.iw = 3;
     } else {
-      iw = 4;
+      this.iw = 4;
     }
+
+    this.cwnd = this.iw;
+    this.cwndEpoch = this.iw;
   }
 
-  actualizarCWND(cantPaquetes) {
-    if (this.cwnd < this.sstresh) {
-      cwnd += cantPaquetes;
-    } else {
-      if(!this.primerThreshold){
-        this.primerThreshold = true;
-        this.wmax = this.cwnd;
-        k = 0;
-      }else{
-        this.cwndEpoch = this.cwnd;
-        c = 0.4;
+  crearPaquetes() {
+    const cant = Math.max(1, Math.floor(this.cwnd));
+    const paquetes = [];
+    for (let i = 0; i < cant; i++) {
+      paquetes.push(new Paquete(this.tamanioActual + i));
+    }
+    this.flightSize = cant;
+    return paquetes;
+  }
+
+  recibirACK(paquetesACK) {
+    if (paquetesACK.length < this.flightSize) {
+      this.manejarTimeout();
+      return;
+    }
+
+    let ackDuplicados = 0;
+
+    for (const paquete of paquetesACK) {
+      if (paquete.ack > this.ultimoAck) {
+        ackDuplicados = 0;
+        this.ultimoAck = paquete.ack;
+        this.tamanioActual = paquete.ack;
+      } else if (paquete.ack === this.ultimoAck) {
+        ackDuplicados++;
+        if (ackDuplicados === 3) {
+          this.manejarPerdida();
+          return;
+        }
       }
     }
-    this.wmax = this.cwnd;
+
+    if (this.primerThreshold && this.cwnd >= this.sstresh) {
+      this.t++;
+    }
+
+    this.actualizarCWND();
   }
 
-  set;
+  actualizarCWND() {
+    if (this.cwnd < this.sstresh) {
+      this.cwnd += this.flightSize;
+    } else {
+      if (!this.primerThreshold) {
+        this.iniciarCA();
+      }
+
+      const siguiente = this.calcularWsiguiente(this.t + 1);
+      let target;
+      if (siguiente < this.cwnd) {
+        target = this.cwnd;
+      } else if (siguiente > 1.5 * this.cwnd) {
+        target = 1.5 * this.cwnd;
+      } else {
+        target = siguiente;
+      }
+      this.cwnd += (target - this.cwnd) / this.cwnd;
+    }
+  }
+
+  iniciarCA() {
+    this.primerThreshold = true;
+    this.cwndEpoch = this.cwnd;
+    if (this.wmax === 0) {
+      this.wmax = this.cwnd;
+      this.K = 0;
+    } else {
+      this.K = Math.pow((this.wmax - this.cwndEpoch) / C, 1 / 3);
+    }
+    this.t = 0;
+  }
+
+  calcularWsiguiente(t) {
+    return C * Math.pow(t - this.K, 3) + this.wmax;
+  }
+
+  manejarPerdida() {
+    this.wmax = this.cwnd;
+    this.sstresh = Math.max(this.flightSize * bCubic, 2);
+    this.cwnd = this.sstresh;
+    this.cwndEpoch = this.cwnd;
+    this.K = Math.pow((this.wmax - this.cwndEpoch) / C, 1 / 3);
+    this.t = 0;
+    this.primerThreshold = true;
+  }
+
+  manejarTimeout() {
+    this.wmax = this.cwnd;
+    this.sstresh = Math.max(this.flightSize * bCubic, 2);
+    this.cwnd = this.iw;
+    this.K = 0;
+    this.t = 0;
+    this.primerThreshold = false;
+  }
 }

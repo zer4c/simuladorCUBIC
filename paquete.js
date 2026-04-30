@@ -1,7 +1,7 @@
 class Paquete {
-  constructor(smss) {
+  constructor(tamanio) {
     this.ack = -1;
-    this.smss = smss;
+    this.tamanio = tamanio;
   }
 
   setACK(tamanio){
